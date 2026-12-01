@@ -30,15 +30,16 @@ func NewXiaohongshuService() *XiaohongshuService {
 
 // PublishRequest 发布请求
 type PublishRequest struct {
-	Title      string   `json:"title" binding:"required"`
-	Content    string   `json:"content" binding:"required"`
-	Images     []string `json:"images" binding:"required,min=1"`
-	Tags       []string `json:"tags,omitempty"`
-	AtUsers    []string `json:"at_users,omitempty"`    // 需要 @ 的用户昵称列表
-	ScheduleAt string   `json:"schedule_at,omitempty"` // 定时发布时间，ISO8601格式，为空则立即发布
-	IsOriginal bool     `json:"is_original,omitempty"` // 是否声明原创
-	Visibility string   `json:"visibility,omitempty"`  // 可见范围: "公开可见"(默认), "仅自己可见", "仅互关好友可见"
-	Products   []string `json:"products,omitempty"`    // 商品关键词列表，用于绑定带货商品
+	Title         string   `json:"title" binding:"required"`
+	Content       string   `json:"content" binding:"required"`
+	Images        []string `json:"images" binding:"required,min=1"`
+	Tags          []string `json:"tags,omitempty"`
+	AtUsers       []string `json:"at_users,omitempty"`        // 需要 @ 的用户昵称列表
+	ScheduleAt    string   `json:"schedule_at,omitempty"`     // 定时发布时间，ISO8601格式，为空则立即发布
+	IsOriginal    bool     `json:"is_original,omitempty"`     // 是否声明原创
+	IsAIGenerated bool     `json:"is_ai_generated,omitempty"` // 是否声明内容含AI合成
+	Visibility    string   `json:"visibility,omitempty"`      // 可见范围: "公开可见"(默认), "仅自己可见", "仅互关好友可见"
+	Products      []string `json:"products,omitempty"`        // 商品关键词列表，用于绑定带货商品
 }
 
 // LoginStatusResponse 登录状态响应
@@ -66,14 +67,15 @@ type PublishResponse struct {
 
 // PublishVideoRequest 发布视频请求（仅支持本地单个视频文件）
 type PublishVideoRequest struct {
-	Title      string   `json:"title" binding:"required"`
-	Content    string   `json:"content" binding:"required"`
-	Video      string   `json:"video" binding:"required"`
-	Tags       []string `json:"tags,omitempty"`
-	ScheduleAt string   `json:"schedule_at,omitempty"` // 定时发布时间，ISO8601格式，为空则立即发布
-	IsOriginal bool     `json:"is_original,omitempty"` // 是否声明原创
-	Visibility string   `json:"visibility,omitempty"`  // 可见范围: "公开可见"(默认), "仅自己可见", "仅互关好友可见"
-	Products   []string `json:"products,omitempty"`    // 商品关键词列表，用于绑定带货商品
+	Title         string   `json:"title" binding:"required"`
+	Content       string   `json:"content" binding:"required"`
+	Video         string   `json:"video" binding:"required"`
+	Tags          []string `json:"tags,omitempty"`
+	ScheduleAt    string   `json:"schedule_at,omitempty"`     // 定时发布时间，ISO8601格式，为空则立即发布
+	IsOriginal    bool     `json:"is_original,omitempty"`     // 是否声明原创
+	IsAIGenerated bool     `json:"is_ai_generated,omitempty"` // 是否声明内容含AI合成
+	Visibility    string   `json:"visibility,omitempty"`      // 可见范围: "公开可见"(默认), "仅自己可见", "仅互关好友可见"
+	Products      []string `json:"products,omitempty"`        // 商品关键词列表，用于绑定带货商品
 }
 
 // PublishVideoResponse 发布视频响应
@@ -242,15 +244,16 @@ func (s *XiaohongshuService) PublishContent(ctx context.Context, req *PublishReq
 	}
 
 	content := xiaohongshu.PublishImageContent{
-		Title:        req.Title,
-		Content:      req.Content,
-		Tags:         req.Tags,
-		AtUsers:      req.AtUsers,
-		ImagePaths:   imagePaths,
-		ScheduleTime: scheduleTime,
-		IsOriginal:   req.IsOriginal,
-		Visibility:   req.Visibility,
-		Products:     req.Products,
+		Title:         req.Title,
+		Content:       req.Content,
+		Tags:          req.Tags,
+		AtUsers:       req.AtUsers,
+		ImagePaths:    imagePaths,
+		ScheduleTime:  scheduleTime,
+		IsOriginal:    req.IsOriginal,
+		IsAIGenerated: req.IsAIGenerated,
+		Visibility:    req.Visibility,
+		Products:      req.Products,
 	}
 
 	if err := s.publishContent(ctx, content); err != nil {
@@ -332,14 +335,15 @@ func (s *XiaohongshuService) PublishVideo(ctx context.Context, req *PublishVideo
 	}
 
 	content := xiaohongshu.PublishVideoContent{
-		Title:        req.Title,
-		Content:      req.Content,
-		Tags:         req.Tags,
-		VideoPath:    req.Video,
-		ScheduleTime: scheduleTime,
-		IsOriginal:   req.IsOriginal,
-		Visibility:   req.Visibility,
-		Products:     req.Products,
+		Title:         req.Title,
+		Content:       req.Content,
+		Tags:          req.Tags,
+		VideoPath:     req.Video,
+		ScheduleTime:  scheduleTime,
+		IsOriginal:    req.IsOriginal,
+		IsAIGenerated: req.IsAIGenerated,
+		Visibility:    req.Visibility,
+		Products:      req.Products,
 	}
 
 	if err := s.publishVideo(ctx, content); err != nil {
@@ -599,6 +603,28 @@ func (s *XiaohongshuService) ListNotifications(ctx context.Context, tab string, 
 	defer page.Close()
 
 	return xiaohongshu.NewNotificationAction(page).List(ctx, parsed, limit)
+}
+
+// GetCreatorStats 获取创作者中心数据看板
+func (s *XiaohongshuService) GetCreatorStats(ctx context.Context, days int) (*xiaohongshu.CreatorStats, error) {
+	b := newBrowser()
+	defer b.Close()
+
+	page := b.NewPage()
+	defer page.Close()
+
+	return xiaohongshu.NewCreatorStatsAction(page).Overview(ctx, days)
+}
+
+// GetNoteStats 获取单篇笔记的数据详情
+func (s *XiaohongshuService) GetNoteStats(ctx context.Context, noteID string) (*xiaohongshu.NoteStats, error) {
+	b := newBrowser()
+	defer b.Close()
+
+	page := b.NewPage()
+	defer page.Close()
+
+	return xiaohongshu.NewCreatorStatsAction(page).Note(ctx, noteID)
 }
 
 // LikeNotification 给通知里的评论点赞或取消点赞
