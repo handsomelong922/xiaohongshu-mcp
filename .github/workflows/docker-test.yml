@@ -53,6 +53,30 @@ jobs:
           test "$(docker image inspect xhs-mcp:ci --format '{{json .Config.Cmd}}')" = '["./app"]'
           docker run --rm --entrypoint /bin/sh xhs-mcp:ci -c '! command -v Xvfb && ! command -v x11vnc && ! command -v fcitx5'
 
+      # Isolated regression for upstream #933: no production login, cookies or network.
+      - name: Set up Go for browser shutdown smoke
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+          check-latest: true
+          cache: true
+
+      - name: Check Chrome shutdown with normal and stuck synthetic pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$RUNNER_TEMP/xhs-browser-close-smoke" ./examples/browser-close-smoke
+          container="xhs-browser-close-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker create --name "$container" --network none --entrypoint /bin/sh xhs-mcp:ci -c 'sleep 240'
+          docker cp "$RUNNER_TEMP/xhs-browser-close-smoke" "$container:/tmp/xhs-browser-close-smoke"
+          docker start "$container" >/dev/null
+          for mode in normal stuck; do
+            echo "=== browser shutdown smoke: $mode ==="
+            # External watchdog only guards CI. A watchdog kill is failure, not a pass.
+            timeout --signal=TERM --kill-after=5s 50s docker exec "$container" /tmp/xhs-browser-close-smoke "$mode"
+          done
+
       - name: Build optional noVNC image
         # 默认 docker builder 可以读取上一步加载到本机的基础镜像。
         run: docker build --builder default --build-arg MCP_IMAGE=xhs-mcp:ci -t xhs-mcp:ci-novnc docker/novnc
