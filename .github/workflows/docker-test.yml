@@ -22,7 +22,7 @@ permissions:
 jobs:
   docker-images:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
         with:
@@ -79,7 +79,7 @@ jobs:
 
       - name: Build optional noVNC image
         # 默认 docker builder 可以读取上一步加载到本机的基础镜像。
-        run: docker build --builder default --build-arg MCP_IMAGE=xhs-mcp:ci -t xhs-mcp:ci-novnc docker/novnc
+        run: docker build --builder default --build-arg MCP_IMAGE=xhs-mcp:ci --build-arg APT_MIRROR=ubuntu -t xhs-mcp:ci-novnc docker/novnc
 
       - name: Check noVNC startup, access boundaries and recovery
         run: python3 docker/novnc/smoke_test.py xhs-mcp:ci-novnc
