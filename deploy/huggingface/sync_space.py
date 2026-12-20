@@ -107,7 +107,12 @@ def prepare_stage(root: Path, destination: Path) -> list[str]:
     # Hugging Face reads metadata from the root README, not from an extra file.
     card = root / "deploy" / "huggingface" / "README.space.md"
     shutil.copyfile(card, destination / "README.md")
-    required = ["Dockerfile", "go.mod", "go.sum", "main.go", "browser/browser_version.txt"]
+    required = [
+        "Dockerfile", "go.mod", "go.sum", "main.go",
+        "browser/browser_version_linux.txt",
+        "browser/browser_version_macos.txt",
+        "browser/browser_version_windows.txt",
+    ]
     missing = [name for name in required if not (destination / name).is_file()]
     if missing:
         raise RuntimeError(f"Fork is missing required build files: {missing}")
